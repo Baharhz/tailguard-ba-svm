@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this research software, please cite the accompanying TailGuard–BA–SVM manuscript and this repository."
+title: "TailGuard–BA–SVM: Tail-Risk-Aware Sparse Feature Selection for Cytological Classification"
+type: software
+authors:
+  - family-names: Hejazi
+    given-names: Seyedehbahareh
+version: "0.1.0"
+date-released: "2026-11-25"
+license: MIT
+keywords:
+  - breast cancer
+  - feature selection
+  - CVaR
+  - binary bat algorithm
+  - nested cross-validation

@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tailguard-ba-svm"
+version = "0.1.0"
+description = "Tail-risk-aware Pareto binary bat feature selection with nested evaluation on WDBC"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Seyedehbahareh Hejazi" }]
+keywords = ["CVaR", "feature-selection", "SVM", "breast-cancer", "reproducibility"]
+dependencies = [
+    "numpy>=1.26,<3", "scipy>=1.11,<2", "pandas>=2.0,<3",
+    "scikit-learn>=1.4,<2", "matplotlib>=3.8,<4",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10", "ruff>=0.9"]
+
+[project.scripts]
+tailguard = "tailguard.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
