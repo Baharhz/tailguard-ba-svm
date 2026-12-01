@@ -1,12 +1,14 @@
 cff-version: 1.2.0
-message: "If you use this research software, please cite the accompanying TailGuard–BA–SVM manuscript and this repository."
-title: "TailGuard–BA–SVM: Tail-Risk-Aware Sparse Feature Selection for Cytological Classification"
+message: "If you use this research software, please cite the accompanying revised manuscript and this repository."
+title: "TailGuard v0.3.0: Tail-Risk-Aware Sparse Feature Selection for Breast Cytology Classification"
 type: software
 authors:
   - family-names: Hejazi
     given-names: Seyedehbahareh
-version: "0.1.0"
-date-released: "2026-11-25"
+version: "0.3.0"
+date-released: "2026-12-01"
+repository-code: "https://github.com/Baharhz/tailguard-ba-svm"
+url: "https://github.com/Baharhz/tailguard-ba-svm"
 license: MIT
 keywords:
   - breast cancer
@@ -14,3 +16,4 @@ keywords:
   - CVaR
   - binary bat algorithm
   - nested cross-validation
+  - reproducibility
