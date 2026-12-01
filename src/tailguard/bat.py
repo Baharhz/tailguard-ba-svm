@@ -55,7 +55,7 @@ class BatConfig:
     population: int = 12
     iterations: int = 16
     alpha: float = .75
-    risk_estimator: str = "topk"
+    risk_estimator: str = "exact"
     objective: str = "tail"  # or "mean" (controlled ablation)
     restart: bool = False
 

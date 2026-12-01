@@ -7,6 +7,11 @@ from itertools import combinations
 from pathlib import Path
 import json
 import platform
+import warnings
+import time
+from .provenance import source_hashes, ensemble_masks
+from .methods import method_seed
+from sklearn.model_selection import StratifiedKFold
 
 import numpy as np
 import pandas as pd
@@ -34,7 +39,7 @@ class ExperimentConfig:
     calibration_folds: int = 3
     bats: int = 12
     iterations: int = 16
-    risk_estimator: str = "topk"
+    risk_estimator: str = "exact"
     max_outer_evals: int | None = None
 
 
@@ -109,7 +114,7 @@ def corrected_paired_tests(folds: pd.DataFrame, reference: str = "TailGuard-BA-S
     Approximate because repeated CV folds are dependent and there is one dataset.
     """
     if reference not in set(folds["method"]):
-        return pd.DataFrame()
+        return pd.DataFrame(columns=["comparator", "mean_delta", "corrected_t", "raw_p", "n", "holm_p"])
     ref = folds.loc[folds.method == reference].set_index("fold_id")
     records = []
     for name in folds.method.unique():
@@ -126,14 +131,14 @@ def corrected_paired_tests(folds: pd.DataFrame, reference: str = "TailGuard-BA-S
         correction = 1. / n + 1. / (outer_folds - 1)
         se = float(np.sqrt(correction * variance))
         if se == 0:
-            tvalue = 0. if np.isclose(np.mean(delta), 0) else float("inf")
+            tvalue = 0. if np.isclose(np.mean(delta), 0) else float(np.copysign(np.inf, np.mean(delta)))
         else:
             tvalue = float(np.mean(delta) / se)
         pvalue = (float(2 * student_t.sf(abs(tvalue), n - 1))
                   if np.isfinite(tvalue) else 0.)
         records.append({"comparator": name, "mean_delta": float(delta.mean()),
                         "corrected_t": tvalue, "raw_p": pvalue, "n": n})
-    frame = pd.DataFrame(records)
+    frame = pd.DataFrame(records, columns=["comparator", "mean_delta", "corrected_t", "raw_p", "n", "holm_p"])
     if frame.empty:
         return frame
     m = len(frame)
@@ -149,7 +154,7 @@ def corrected_paired_tests(folds: pd.DataFrame, reference: str = "TailGuard-BA-S
 
 def run_experiment(outdir: str | Path, config: ExperimentConfig,
                    methods: list[str] | tuple[str, ...] = ALL_METHODS,
-                   make_reports: bool = True) -> Path:
+                   make_reports: bool = True, fold_ids: list[int] | None = None) -> Path:
     """Run methods on the SAME outer folds. Writes raw independent artifacts.
 
     Note: a complete paper-profile experiment is compute intensive (CPU hours).
@@ -160,6 +165,8 @@ def run_experiment(outdir: str | Path, config: ExperimentConfig,
         raise ValueError(f"methods must be from: {ALL_METHODS}")
     root = Path(outdir)
     root.mkdir(parents=True, exist_ok=True)
+    if (root / "run_manifest.json").exists():
+        raise FileExistsError("Choose a new output directory; completed runs are immutable.")
     X, y, features, fingerprint = load_wdbc()
     outer = RepeatedStratifiedKFold(n_splits=config.outer_folds,
                                      n_repeats=config.outer_repeats,
@@ -169,25 +176,57 @@ def run_experiment(outdir: str | Path, config: ExperimentConfig,
     masks: list[dict] = []
     archives: list[dict] = []
     convergence: list[dict] = []
+    member_rows, union_rows, metadata, splits, warning_rows = [], [], [], [], []
     total = config.outer_folds * config.outer_repeats
+    if fold_ids is not None and (not fold_ids or any(i < 1 or i > total for i in fold_ids)):
+        raise ValueError("fold_ids must contain valid 1-based outer fold IDs")
 
     for fold_id, (itrain, itest) in enumerate(outer.split(X, y), start=1):
         if config.max_outer_evals is not None and fold_id > config.max_outer_evals:
             break
+        if fold_ids is not None and fold_id not in fold_ids:
+            continue
         print(f"Outer fold {fold_id}/{total} | train={len(itrain)} test={len(itest)}", flush=True)
         Xtrain, ytrain = X[itrain], y[itrain]
         inner = RepeatedStratifiedKFold(n_splits=config.inner_folds,
                                          n_repeats=config.inner_repeats,
                                          random_state=config.seed + fold_id)
         inner_splits = list(inner.split(Xtrain, ytrain))
+        splits.append({"fold_id": fold_id, "outer_train": itrain.tolist(), "outer_test": itest.tolist(),
+                       "inner": [{"train": itrain[a].tolist(), "validation": itrain[b].tolist()} for a,b in inner_splits]})
         for method in methods:
             print(f"  {method}", flush=True)
-            selected = select_method(method, Xtrain, ytrain, inner_splits,
-                                     config.seed, fold_id, config.profile,
-                                     config.bats, config.iterations, config.risk_estimator)
-            classifier, prediction_mask = calibrated_fit(
-                selected, method, Xtrain, ytrain, config.seed, fold_id,
-                config.calibration_folds)
+            started = time.perf_counter()
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                selected = select_method(method, Xtrain, ytrain, inner_splits,
+                                         config.seed, fold_id, config.profile,
+                                         config.bats, config.iterations, config.risk_estimator)
+                classifier, prediction_mask = calibrated_fit(
+                    selected, method, Xtrain, ytrain, config.seed, fold_id,
+                    config.calibration_folds)
+            elapsed = time.perf_counter() - started
+            for warning in caught:
+                warning_rows.append({"method": method, "fold_id": fold_id,
+                    "category": warning.category.__name__, "message": str(warning.message),
+                    "source": warning.filename, "line": warning.lineno})
+            members = ensemble_masks(classifier, prediction_mask, len(features))
+            union = np.logical_or.reduce(members)
+            for member_id, member in enumerate(members):
+                for index, chosen in enumerate(member):
+                    member_rows.append({"method": method, "fold_id": fold_id, "member_id": member_id,
+                        "feature_index": index, "feature_name": features[index], "selected": int(chosen)})
+            for index, chosen in enumerate(union):
+                union_rows.append({"method": method, "fold_id": fold_id, "feature_index": index,
+                    "feature_name": features[index], "selected": int(chosen)})
+            calibration_seed = method_seed(config.seed, method + ":calibration", fold_id)
+            cv = StratifiedKFold(n_splits=config.calibration_folds, shuffle=True, random_state=calibration_seed)
+            metadata.append({"method": method, "fold_id": fold_id, "seed": method_seed(config.seed, method, fold_id),
+                "calibration_seed": calibration_seed, "hyperparameters": selected.hyperparameters,
+                "pipeline_parameters": {k: v for k,v in selected.pipeline.get_params().items()
+                    if isinstance(v, (str, int, float, bool, type(None)))},
+                "elapsed_seconds": elapsed, "ensemble": True, "ensemble_union_features": int(union.sum()),
+                "calibration_splits": [{"train": itrain[a].tolist(), "validation": itrain[b].tolist()} for a,b in cv.split(Xtrain,ytrain)]})
             probability = classifier.predict_proba(X[itest][:, prediction_mask])[:, 1]
             prediction = classifier.predict(X[itest][:, prediction_mask])
             result = metrics(y[itest], prediction, probability)
@@ -195,6 +234,7 @@ def run_experiment(outdir: str | Path, config: ExperimentConfig,
                               "fold_in_repetition": (fold_id - 1) % config.outer_folds + 1,
                               "method": method, "train_size": len(itrain), "test_size": len(itest),
                               "selected_features": int(selected.selected_mask.sum()),
+                              "ensemble_union_features": int(union.sum()), "elapsed_seconds": elapsed,
                               **result})
             for row_index, truth, estimate, pred in zip(itest, y[itest], probability, prediction):
                 preds.append({"fold_id": fold_id, "repetition": (fold_id - 1) // config.outer_folds + 1,
@@ -217,6 +257,11 @@ def run_experiment(outdir: str | Path, config: ExperimentConfig,
             if convergence:
                 pd.DataFrame(convergence).to_csv(root / "convergence.csv", index=False)
 
+    pd.DataFrame(member_rows).to_csv(root / "ensemble_member_masks.csv", index=False)
+    pd.DataFrame(union_rows).to_csv(root / "ensemble_union_masks.csv", index=False)
+    (root / "selection_metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+    (root / "split_indices.json").write_text(json.dumps(splits), encoding="utf-8")
+    (root / "warnings.json").write_text(json.dumps(warning_rows, indent=2), encoding="utf-8")
     folds = pd.DataFrame(fold_rows)
     if folds.empty:
         raise RuntimeError("No folds were processed")
@@ -225,11 +270,14 @@ def run_experiment(outdir: str | Path, config: ExperimentConfig,
     feature_stability(pd.DataFrame(masks)).to_csv(root / "feature_stability.csv", index=False)
     corrected_paired_tests(folds, outer_folds=config.outer_folds).to_csv(root / "corrected_comparisons.csv", index=False)
     manifest = {
+        "source_sha256": source_hashes(),
+        "reconstruction_version": "0.3.0", "calibration_ensemble": True,
+        "feature_count_definition": "search-stage count; ensemble union separately exported",
         "finished_utc": datetime.now(timezone.utc).isoformat(),
         "config": asdict(config), "methods": methods,
-        "outer_folds_completed": int(folds.fold_id.max()),
+        "outer_folds_completed": int(folds.fold_id.nunique()),
         "outer_folds_planned": total,
-        "is_partial": int(folds.fold_id.max()) < total,
+        "is_partial": int(folds.fold_id.nunique()) < total,
         "data": "scikit-learn load_breast_cancer; malignant=1; FNA features, NOT mammograms",
         "data_sha256": fingerprint, "python": platform.python_version(),
         "numpy": np.__version__, "scipy": scipy.__version__,

@@ -22,7 +22,7 @@ def diagnostic_loss(y_true: np.ndarray, y_pred: np.ndarray,
 
 
 def upper_tail_risk(losses: np.ndarray | list[float], alpha: float = 0.75,
-                    estimator: str = "topk") -> float:
+                    estimator: str = "exact") -> float:
     """Compute upper-tail risk (smaller is better).
 
     estimator='topk' reproduces the PAPER'S IMPLEMENTATION DESCRIPTION:

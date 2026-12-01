@@ -18,7 +18,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--methods", nargs="+", choices=ALL_METHODS,
                      default=list(ALL_METHODS), metavar="METHOD")
     run.add_argument("--seed", type=int, default=20260812)
-    run.add_argument("--risk-estimator", choices=("topk", "exact"), default="topk")
+    run.add_argument("--risk-estimator", choices=("topk", "exact"), default="exact")
     run.add_argument("--bats", type=int)
     run.add_argument("--iterations", type=int)
     run.add_argument("--outer-folds", type=int)

@@ -1,0 +1,14 @@
+Version 0.3.0: settings fixed before the new full run, 30 November 2026.
+Exact empirical CVaR is primary; top-two risk is a separate sensitivity analysis.
+L1 logistic uses SAGA, L1 ratio 1, tolerance 1e-4, maximum 50,000 iterations,
+and an unpenalized fitted intercept. C grid and class weights remain unchanged.
+This changes the intercept convention from LIBLINEAR, which penalized the
+synthetic intercept feature; it is a documented baseline revision, not a claim
+of identical optimization. The change was selected using convergence diagnostics
+on training data only. No outer-test score was used to choose the solver.
+All six C=100 inner training fits in the problematic outer fold converged in
+the diagnostic. The full run will be accepted only with zero fit warnings.
+Other scientific settings retain version 0.2.0. The earlier manuscript and all
+earlier runs remain archived. The new manuscript will describe version 0.3.0
+and will draw numerical content from its saved results, not from old targets.
+The work is exploratory: development was informed by prior WDBC experiments.

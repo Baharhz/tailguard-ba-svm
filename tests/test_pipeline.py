@@ -29,7 +29,7 @@ def test_smoke_end_to_end(tmp_path: Path):
     assert (tmp_path / "figures" / "figure_4_pooled_roc.png").exists()
     manifest = json.loads((tmp_path / "run_manifest.json").read_text())
     assert manifest["is_partial"]
-    assert manifest["config"]["risk_estimator"] == "topk"
+    assert manifest["config"]["risk_estimator"] == "exact"
 
 
 def test_paired_tests_finite():

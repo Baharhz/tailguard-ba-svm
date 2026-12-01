@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import partial
 import hashlib
+import warnings
 
 import sklearn
 import numpy as np
@@ -21,6 +22,18 @@ from sklearn.metrics import make_scorer
 
 from .bat import BatConfig, BinaryBatOptimizer
 from .objectives import diagnostic_loss
+
+
+class LoggedLogisticRegression(LogisticRegression):
+    """Retain solver warning context without changing optimization or predictions."""
+    def fit(self, X, y, sample_weight=None):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            result = super().fit(X, y, sample_weight=sample_weight)
+        for warning in caught:
+            warnings.warn(f'C={self.C}, max_iter={self.max_iter}, tol={self.tol}: {warning.message}',
+                          warning.category, stacklevel=2)
+        return result
 
 
 ALL_METHODS = (
@@ -158,8 +171,8 @@ def select_method(method: str, X: np.ndarray, y: np.ndarray,
         version = tuple(int(v) for v in sklearn.__version__.split(".")[:2])
         sparsity_option = {"l1_ratio": 1.0} if version >= (1, 8) else {"penalty": "l1"}
         pipeline = Pipeline(preprocessor() + [
-            ("clf", LogisticRegression(solver="liblinear", **sparsity_option,
-                                        max_iter=5000, class_weight={0: 1., 1: 1.5},
+            ("clf", LoggedLogisticRegression(solver="saga", **sparsity_option,
+                                        max_iter=50000, tol=1e-4, fit_intercept=True, class_weight={0: 1., 1: 1.5},
                                         random_state=mseed)),
         ])
         C_values = ([.05, 1., 20.] if profile == "smoke"
@@ -191,7 +204,7 @@ def calibrated_fit(selection: Selection, method: str, X: np.ndarray,
         random_state=method_seed(seed, method + ":calibration", fold),
     )
     classifier = CalibratedClassifierCV(
-        estimator=clone(selection.pipeline), method="sigmoid", cv=calibration_cv,
+        estimator=clone(selection.pipeline), method="sigmoid", cv=calibration_cv, ensemble=True,
     )
     classifier.fit(X[:, mask], y)
     return classifier, mask

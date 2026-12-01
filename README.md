@@ -1,165 +1,68 @@
-# TailGuard–BA–SVM
+# TailGuard verified study — version 0.3.0
 
-**Tail-risk-aware sparse feature selection for robust breast-cancer classification from cytological features.**
+Complete code, archived results and a separate revised manuscript are included. The original paper and earlier packages are unchanged. This is a documented reconstruction and revision, not the recovered source of the earlier paper.
 
-Reproducible Python research implementation of the manuscript:
+## Start here
 
-> Seyedehbahareh Hejazi and A. Kavousi-Fard, *TailGuard–BA–SVM: Tail-Risk-Aware Sparse Feature Selection for Robust Breast Cancer Diagnosis from Cytological Features* (manuscript supplied by the author).
+Read `manuscript/main.pdf`, open `REVIEW_NOTES.html`, and read `AUTHOR_CHECKLIST.txt` before submission. Upload the separate Overleaf ZIP as a new project with `main.tex` as the main document and pdfLaTeX as compiler. Generated tables and vector figures are included; no Python execution is needed in Overleaf.
 
-**Research-only software — NOT for clinical decision-making or medical diagnosis.** The Wisconsin Diagnostic Breast Cancer (WDBC) dataset contains numerical descriptors of digitized fine-needle-aspirate (FNA) cytology. **It does not contain mammography images.** This package does not download, interpret, or retain patient-identifiable images or records.
+The primary run contains seven methods times 15 folds; sensitivity contains two methods times 15 folds. All 135 evaluations completed without recorded fit warnings. Checks passed for 199 table numbers and 13 result macros. Seventeen tests passed in two invocations (16 existing tests and one added solver regression test); see TEST_RESULTS.txt.
 
-## What is implemented?
+TailGuard's mean balanced accuracy is 95.84%, with 11.4 selected features on average. Corrected comparisons do not establish superiority. This is an exploratory, single-dataset study without external clinical validation.
 
-- 30 binary feature-selection decisions plus two log-scale RBF-SVM parameters; `C=2^(-5+13 θ_C)`, `γ=2^(-12+15 θ_γ)`.
-- Cost-sensitive diagnostic fold loss: `0.70 × false-negative rate + 0.30 × false-positive rate` (malignant is positive).
-- CVaR-like tail-risk objective and feature ratio optimized as **two Pareto objectives**, not collapsed into a single fitness during archive construction.
-- A multi-objective binary Bat Algorithm (BA) with V-shaped flip transfer, inertia annealing, shrinking local search, 80:20 archive utility, and optional stagnation-triggered restart.
-- Shared repeated stratified inner CV for feature masks and SVM parameters. **An untouched outer test fold** for every final evaluation.
-- Within-outer-train sigmoid probability calibration; Brier score and ten-bin expected calibration error (ECE).
-- Seven methods: TailGuard–BA–SVM, MeanRisk–BA–SVM, TailGuard+Restart, all-feature SVM, MI–SVM, sparse L1 logistic regression, and random forest.
-- Per-fold predictions, feature masks, Pareto archives, convergence, model metrics, selected-feature stability, corrected paired t comparisons with Holm adjustment, and manuscript-style Tables I–IV / Figures 3–7.
-- Deterministic seeds, tests, a self-contained WDBC loader, and GitHub Actions.
+## Install and verify saved results (Windows PowerShell)
 
-## Install (Windows PowerShell or macOS/Linux)
+Extract the ZIP and open PowerShell in this folder. Use Python 3.12; the recorded environment is 3.12.14. Installing dependencies requires internet access. WDBC is included with scikit-learn.
 
-You need Python **3.10 or newer** and Git. No external dataset download or API keys are needed.
-
-```bash
-git clone https://github.com/YOUR-USERNAME/tailguard-ba-svm.git
-cd tailguard-ba-svm
-python -m venv .venv
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt
+.\.venv\Scripts\python.exe -m pip install --no-deps -e .
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe scripts/verify_results.py --outdir results/exact/combined
+.\.venv\Scripts\python.exe scripts/verify_sensitivity.py
+.\.venv\Scripts\python.exe scripts/verify_manuscript.py
 ```
 
-Activate the environment:
+The primary verifier ALSO compares the run with the OLD paper's targets. Historical differences are expected. `verify_manuscript.py` checks agreement with the NEW manuscript.
 
-**Windows PowerShell:** `.venv\Scripts\Activate.ps1` (if execution policy blocks activation, use `.venv\Scripts\python.exe` directly).
+## Regenerate manuscript content from archived results
 
-**macOS/Linux:** `source .venv/bin/activate`
-
-Then:
-
-```bash
-python -m pip install -e ".[dev]"
-python -m pytest -q
+```powershell
+.\.venv\Scripts\python.exe scripts/build_manuscript.py
+.\.venv\Scripts\python.exe scripts/verify_manuscript.py
+.\.venv\Scripts\python.exe scripts/build_results_report.py
 ```
 
-If you obtained this repository as a ZIP before publishing, **extract it** and run the commands from the extracted project folder; no `git clone` is needed yet.
+Compile `manuscript/main.tex` twice with LaTeX or upload the manuscript folder to Overleaf. The shipped PDF was compiled using Tectonic and visually inspected. Numerical prose uses generated macros; qualitative interpretation requires human review after new experiments.
 
-## Run the code
+## Re-run all experiments
 
-### 1. Small, quick smoke check
+The runner refuses to overwrite output directories. Preserve the delivered results first. Execute the rename once, only when `archived_results` does not already exist:
 
-```bash
-tailguard run --profile smoke --max-outer-evals 1 --methods "TailGuard-BA-SVM" "All-feature SVM" --outdir results/smoke
+```powershell
+Rename-Item -LiteralPath results -NewName archived_results
+.\.venv\Scripts\python.exe scripts/run_parallel.py --outdir results/exact --profile paper --workers 4
+.\.venv\Scripts\python.exe scripts/verify_results.py --outdir results/exact/combined
+.\.venv\Scripts\python.exe scripts/run_parallel.py --outdir results/topk_sensitivity --profile paper --risk-estimator topk --methods "TailGuard-BA-SVM" "TailGuard+Restart" --workers 4
+.\.venv\Scripts\python.exe scripts/verify_sensitivity.py
+.\.venv\Scripts\python.exe scripts/build_manuscript.py
+.\.venv\Scripts\python.exe scripts/verify_manuscript.py
 ```
 
-Smoke runs deliberately use fewer inner/outer folds, bats, and iterations. They **do not reproduce paper statistics**. Use them to verify the installation, outputs and figures.
+Use fewer workers if memory is limited. Allow all tasks to finish; smoke/pilot runs are not paper results. Runtime and timestamps vary by computer, and floating-point or dependency differences can affect stochastic search trajectories. Investigate failed checks before changing claims. Regeneration replaces generated manuscript content but preserves the archived run after the rename above.
 
-### 2. Medium-sized exploratory run
+## Files and provenance
 
-```bash
-tailguard run --profile pilot --outdir results/pilot
-```
+- `src/tailguard`: scientific source; hashes match the archived run.
+- `results/*/combined`: raw predictions, metrics, masks, splits, parameters, warnings and manifests.
+- `results/*/tasks`: individual method/fold outputs.
+- `manuscript/generated/numeric_ledger.csv`: table-number provenance.
+- `manuscript/MANUSCRIPT_VALIDATION.json`: numerical verification.
+- `reference`: historical comparison targets and seed report, never used to tune models.
+- `METHOD_DECISIONS.txt`: decisions frozen before the reported full run.
+- `CHECKSUMS.json`: release fingerprints, excluding itself.
 
-### 3. Full paper-methodology configuration
+Exact empirical CVaR is the primary objective; top-two is a separate sensitivity analysis. SAGA L1 regression uses an unpenalized intercept and is explicitly distinguished from the earlier LIBLINEAR baseline. No seed search was used to match paper scores.
 
-```bash
-tailguard run --profile paper --outdir results/paper
-```
-
-Default paper profile: **seed 20260812**; **5 outer folds × 3 repeats (15 held-out test evaluations (dependent across repeats))**; **3 inner folds × 2 repeats (6 losses)**; BA population **12** and **16** iterations; separate **3-fold sigmoid calibration**. Includes all seven methods. May need **hours** of CPU time; no accelerated computation is assumed. The tool saves raw progress to CSV after each method and fold; use a separate output directory for each run.
-
-For a partial full-budget check:
-
-```bash
-tailguard run --profile paper --max-outer-evals 1 --outdir results/paper_one_fold
-```
-
-To regenerate figures/tables from a completed run without repeating search:
-
-```bash
-tailguard report --outdir results/paper
-```
-
-Equivalent invocation if your PATH does not find `tailguard`:
-
-```bash
-python -m tailguard run --profile smoke --max-outer-evals 1 --outdir results/smoke
-```
-
-For mathematical CVaR rather than the paper's discrete approximation:
-
-```bash
-tailguard run --profile paper --risk-estimator exact --outdir results/paper_exact_cvar
-```
-
-## Outputs
-
-All outputs are **generated by the code**, never copied from the manuscript:
-
-| File | Contents |
-|---|---|
-| `fold_metrics.csv` | 15 fold-level test metrics per model for a full run |
-| `outer_predictions.csv` | held-out labels, calibrated probabilities, and predictions |
-| `feature_masks.csv` | full 30-bit mask for every outer fold and method |
-| `pareto_points.csv` | archived nondominated risk–sparsity solutions (BA methods) |
-| `convergence.csv` | inner search trace per iteration (BA methods) |
-| `metrics_summary.csv` | mean and sample SD across folds |
-| `feature_stability.csv` | mean pairwise Jaccard of selected masks |
-| `corrected_comparisons.csv` | paired differences, corrected t statistic, raw/Holm p |
-| `run_manifest.json` | exact options, package versions, checksum, scope, partial status |
-| `tables/table_*.csv` | manuscript-style Tables I–IV and feature frequencies |
-| `figures/figure_*.png` | outer-fold boxplots, ROC, convergence, Pareto, frequencies |
-
-The directory `results/` is ignored by Git to avoid committing potentially large outputs by accident. After a verified full run, publish selected figures/results or create a tagged release if desired.
-
-## Method correspondence to the paper
-
-| Paper section | Implementation |
-|---|---|
-| III-A, dataset | `data.py`: WDBC, malignant=1 |
-| III-B, C/γ bounds | `methods.py:c_gamma` |
-| III-C, asymmetrical loss | `objectives.py:diagnostic_loss` |
-| III-C, empirical upper tail | `objectives.py:upper_tail_risk` |
-| IV-A, V-shaped binary BA | `bat.py:BinaryBatOptimizer` |
-| IV-B, Pareto archive/80:20 selection | `bat.py:ParetoArchive` |
-| IV-C, search/restart sensitivity | `bat.py` + named method ablations |
-| V-A, nested CV/calibration | `evaluation.py`, `methods.py` |
-| V-B, baselines | `methods.py:select_method` |
-| V-C, fold metrics, statistical tests | `evaluation.py`, `objectives.py` |
-| VI, tables and figures | `reporting.py` |
-
-## Important reproducibility caveats
-
-This repository is a **new implementation reconstructed from the PDF**, **not a verified copy of the original experimental source code**. Several design decisions essential for exact numerical reproduction are *not specified* in the paper: exact baseline hyperparameter grids, bat initialization, acceptance implementation, continuous local-perturbation scale, MI selection grid, and detailed random-number consumption. This code documents its own choices in source and cannot promise to exactly reproduce the manuscript's 96.60% balanced accuracy, 95.44% sensitivity, or other numbers. Before describing it as the actual code used to produce the paper, **run the full pipeline, compare all metrics/tables/figures, resolve discrepancies, and update the manuscript if necessary**.
-
-**CVaR inconsistency in the paper:** Equation (5) gives the exact empirical Rockafellar–Uryasev CVaR. For α=0.75 and R=6 it weights the largest 1.5 losses (top value + half of second, divided by 1.5), whereas the implementation description explicitly says “average the two largest losses.” This implementation defaults to `--risk-estimator topk` to match that textual implementation description; `--risk-estimator exact` matches the written mathematical equation. We recommend reconciling Equation (5), the manuscript prose, and the measured results before submission or final GitHub release.
-
-**Other limitations:** The false-negative weight 0.70 is illustrative, not a validated clinical harm ratio; one public retrospective dataset does not establish transportability. Feature-selection frequencies are stability observations, not causal biomarkers. Repeated cross-validation produces dependent observations; corrected t tests and p-values are indicative only. A high ROC AUC is not clinical validation.
-
-## Project layout
-
-```text
-tailguard-ba-svm/
-├── src/tailguard/
-│   ├── data.py             # public FNA data + integrity fingerprint
-│   ├── objectives.py       # cost-sensitive loss, CVaR, ECE
-│   ├── bat.py              # Pareto binary Bat Algorithm
-│   ├── methods.py          # seven learners, tuning and calibration
-│   ├── evaluation.py       # repeated nested CV and statistics
-│   ├── reporting.py        # figures and tables
-│   └── cli.py              # command-line interface
-├── tests/                  # unit and end-to-end verification
-├── .github/workflows/      # GitHub Actions test matrix
-├── examples/
-├── GITHUB_UPLOAD_GUIDE.md
-├── pyproject.toml
-├── CITATION.cff
-└── LICENSE
-```
-
-## Citation, license and ethics
-
-Refer to `CITATION.cff` and the associated manuscript when citing this project. MIT license (confirm coauthor/institutional code-release agreement before publishing). Code uses a de-identified *public* benchmark and does not provide a patient-facing tool or claim diagnostic approval.
-
-**Contact and contributions:** Open a GitHub issue with package versions, `run_manifest.json`, and the failing command. Avoid filing any patient-identifiable information.
+Starting public code: https://github.com/Baharhz/tailguard-ba-svm at commit ea2f62003a883a7296c6c262606a6ef8e37656f1. This release has not been pushed to GitHub. Preserve the LICENSE and dataset attribution in the manuscript when redistributing.

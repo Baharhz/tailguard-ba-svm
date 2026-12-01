@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tailguard-ba-svm"
-version = "0.1.0"
+version = "0.3.0"
 description = "Tail-risk-aware Pareto binary bat feature selection with nested evaluation on WDBC"
 readme = "README.md"
 requires-python = ">=3.10"
