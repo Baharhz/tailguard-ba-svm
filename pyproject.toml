@@ -9,7 +9,7 @@ description = "Tail-risk-aware Pareto binary bat feature selection with nested e
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "Seyedehbahareh Hejazi" }]
+authors = [{ name = "Seyedehbahareh Hejazi"}, {name = "Fereshteh Bahadorykhalily"}, {name = "Daniel Pishyar"}, {name = "Simone Paoletti"}]
 keywords = ["CVaR", "feature-selection", "SVM", "breast-cancer", "reproducibility"]
 dependencies = [
     "numpy>=1.26,<3", "scipy>=1.11,<2", "pandas>=2.0,<3",
