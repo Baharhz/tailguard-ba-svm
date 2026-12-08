@@ -1,9 +1,9 @@
 # TailGuard verified study — version 0.3.0
 
-Research software accompanying **“Tail-risk objectives for sparse breast cytology classification: a reproducible nested-validation study.”** The implementation is a documented reconstruction and revision, **not** recovered source code from the earlier TailGuard manuscript.
+Research software accompanying **“Tail-risk objectives for sparse breast cytology classification: a reproducible nested-validation study”**. The implementation is a documented reconstruction and revision, **not** recovered source code from the earlier TailGuard manuscript.
 
 **Repository:** https://github.com/Baharhz/tailguard-ba-svm  
-**Published code baseline:** commit `0fa39fd` (1 December 2026), prior to the documentation correction in this README.
+**Published code baseline:** commit `0fa39fd` (1 December 2026), before the documentation correction in this README.
 
 ## What this GitHub repository includes
 
