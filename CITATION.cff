@@ -3,8 +3,14 @@ message: "If you use this research software, please cite the accompanying revise
 title: "TailGuard v0.3.0: Tail-Risk-Aware Sparse Feature Selection for Breast Cytology Classification"
 type: software
 authors:
-  - family-names: Hejazi
+   - family-names: Hejazi
     given-names: Seyedehbahareh
+  - family-names: Bahadorykhalily
+    given-names: Fereshteh
+  - family-names: Pishyar
+    given-names: Daniel
+  - family-names: Paoletti
+    given-names: Simone
 version: "0.3.0"
 date-released: "2026-12-01"
 repository-code: "https://github.com/Baharhz/tailguard-ba-svm"
